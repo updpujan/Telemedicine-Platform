@@ -22,6 +22,7 @@ const protectedRoutes = [
   { method: 'post', path: `${BASE}/profile` },
   { method: 'patch', path: `${BASE}/profile` },
   { method: 'post', path: `${BASE}/deletion-request` },
+  { method: 'post', path: `${BASE}/appointments` },
 ];
 
 for (const { method, path } of protectedRoutes) {
@@ -62,6 +63,55 @@ describe('GET /api/v1/user/profile', () => {
 
     assert.equal(res.status, 404);
     assert.equal(res.body.reason, 'User not found');
+  });
+});
+
+describe('POST /api/v1/user/appointments', () => {
+  const body = {
+    package_id: 3,
+    appointment_date: '2027-01-20',
+    start_time: '09:00',
+    end_time: '09:30',
+    reason: 'Routine consultation',
+  };
+
+  it('books an appointment for the authenticated patient', async () => {
+    const appointment = { appointment_id: 18, status: 'PENDING' };
+    clients.user.selectappointment = grpcReply(appointment);
+
+    const res = await request(app)
+      .post(`${BASE}/appointments`)
+      .set('Authorization', bearer(USER))
+      .send(body);
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.message, 'Appointment booked successfully');
+    assert.deepEqual(res.body.data, appointment);
+    assert.deepEqual(requestOf(clients.user.selectappointment), {
+      patient_id: USER.userId,
+      ...body,
+    });
+  });
+
+  it('rejects invalid appointment time ranges before calling the user service', async () => {
+    clients.user.selectappointment = grpcReply({});
+
+    const res = await request(app)
+      .post(`${BASE}/appointments`)
+      .set('Authorization', bearer(USER))
+      .send({ ...body, end_time: '08:30' });
+
+    assert.equal(res.status, 400);
+    assert.equal(clients.user.selectappointment.mock.callCount(), 0);
+  });
+
+  it('requires a PATIENT role', async () => {
+    const res = await request(app)
+      .post(`${BASE}/appointments`)
+      .set('Authorization', bearer({ userId: 9, role: 'DOCTOR' }))
+      .send(body);
+
+    assert.equal(res.status, 403);
   });
 });
 

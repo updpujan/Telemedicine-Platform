@@ -14,6 +14,10 @@ const doctorPackageRepository = {
   getDoctorPackageById: mock.fn(async () => doctorPackage),
   getDoctorPackageByProfileId: mock.fn(async () => doctorPackage),
 };
+const redisClient = {
+  get: mock.fn(async () => null),
+  setEx: mock.fn(async () => 'OK'),
+};
 
 const serviceUrl = new URL('../services/doctor.availability.js', import.meta.url);
 mock.module(new URL('../repositories/doctor-availability.repository.js', serviceUrl).href, {
@@ -28,6 +32,9 @@ mock.module(new URL('../repositories/doctor-profile.repository.js', serviceUrl).
 });
 mock.module(new URL('../repositories/doctor.packages.js', serviceUrl).href, {
   exports: doctorPackageRepository,
+});
+mock.module(new URL('../config/redis.js', serviceUrl).href, {
+  exports: { default: redisClient },
 });
 
 const { createDoctorAvailability, getPackageAvailability } = await import(serviceUrl.href);
@@ -55,6 +62,8 @@ beforeEach(() => {
     doctorPackageRepository.getDocotorPackageID,
     doctorPackageRepository.getDoctorPackageById,
     doctorPackageRepository.getDoctorPackageByProfileId,
+    redisClient.get,
+    redisClient.setEx,
   ]) {
     fn.mock.resetCalls();
   }
@@ -94,7 +103,6 @@ describe('getPackageAvailability', () => {
     const result = await getPackageAvailability({
       doctor_package_id: doctorPackage.id,
       user_id: 42,
-      role: 'DOCTOR',
       offset: 0,
       limit: 3,
     });
@@ -125,7 +133,6 @@ describe('getPackageAvailability', () => {
     await getPackageAvailability({
       doctor_package_id: 99,
       user_id: 42,
-      role: 'DOCTOR',
       offset: 0,
       limit: 1,
     });
@@ -142,7 +149,6 @@ describe('getPackageAvailability', () => {
       getPackageAvailability({
         doctor_package_id: 0,
         user_id: 42,
-        role: 'DOCTOR',
         offset: 0,
         limit: 1,
       }),
@@ -156,7 +162,6 @@ describe('getPackageAvailability', () => {
     await getPackageAvailability({
       doctor_package_id: doctorPackage.id,
       user_id: 42,
-      role: 'PHARMACIST',
       offset: 0,
       limit: 1,
     });

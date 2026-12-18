@@ -1,11 +1,12 @@
 import { io } from 'socket.io-client';
+import logger from '../../shared/utils/logger.js';
 
 const socket = io('http://localhost:5000');
 
 socket.on('connect', () => {
-  console.log('Connected to server:', socket.id);
+  logger.info('Connected to chat server', { socketId: socket.id });
 });
 
 socket.on('disconnect', () => {
-  console.log('Disconnected from server');
+  logger.info('Disconnected from chat server');
 });

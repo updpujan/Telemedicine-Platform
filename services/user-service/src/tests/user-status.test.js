@@ -12,6 +12,9 @@ const revokeUserRefreshTokens = mock.fn(async () => {
     throw revokeError;
   }
 });
+const notificationClient = {
+  createNotification: mock.fn((_request, callback) => callback(null, { status: 200 })),
+};
 
 const serviceUrl = new URL('../services/User.service.js', import.meta.url);
 mock.module(new URL('../../../../shared/config/database.js', serviceUrl).href, {
@@ -25,6 +28,9 @@ mock.module(new URL('../repository/User.repo.js', serviceUrl).href, {
 });
 mock.module(new URL('../grpc/clients/auth.client.js', serviceUrl).href, {
   exports: { revokeUserRefreshTokens },
+});
+mock.module(new URL('../grpc/clients/notification.client.js', serviceUrl).href, {
+  exports: { default: notificationClient },
 });
 
 const { updateUserStatus } = await import(serviceUrl.href);

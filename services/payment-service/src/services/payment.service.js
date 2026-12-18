@@ -6,15 +6,6 @@ import sequelize from '../../../../shared/config/database.js';
 import logger from '../../../../shared/utils/logger.js';
 import Payment from '../models/Payment.js';
 import { toPaymentDTO, toPaymentHistoryItemDTO } from '../utils/paymentDto.js';
-import notificationClient from '../grpc/clients/notification.client.js';
-
-const sendNotification = (request) =>
-  new Promise((resolve, reject) => {
-    notificationClient.createNotification(request, (error, response) => {
-      if (error) return reject(error);
-      resolve(response);
-    });
-  });
 
 const ACTIVE_PAYMENT_STATUSES = ['INITIATED', 'PENDING'];
 

@@ -33,7 +33,7 @@ export const startGrpcServer = () => {
   grpcServer.bindAsync(
     `${NOTIFICATION_GRPC_URL}`,
     grpc.ServerCredentials.createInsecure(),
-    (error, port) => {
+    (error, _port) => {
       if (error) {
         logger.error('Failed to start Notification gRPC server', { error: error.message });
         process.exit(1);

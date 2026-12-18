@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import grpc from '@grpc/grpc-js';
+import logger from '../../../../shared/utils/logger.js';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
 import {
   getAllUsersHandler,
@@ -54,10 +55,10 @@ const USER_GRPC_URL = process.env.GRPC_USER_SERVICE_URL;
 export const startUserGrpcServer = () => {
   grpcServer.bindAsync(USER_GRPC_URL, grpc.ServerCredentials.createInsecure(), (error, port) => {
     if (error) {
-      console.error('Failed to start gRPC server:', error);
+      logger.error('Failed to start User gRPC server', { error: error.message });
       process.exit(1);
     }
 
-    console.log(`User gRPC server running on port ${port}`);
+    logger.info(`User gRPC server running on port ${port}`);
   });
 };

@@ -323,6 +323,7 @@ describe('PATCH /api/v1/admin/user-deletion-requests/:requestId', () => {
       request_id: 7,
       admin_id: ADMIN.userId,
       decision: 'APPROVED',
+      rejection_reason: '',
     });
   });
 

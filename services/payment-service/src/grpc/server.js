@@ -1,4 +1,5 @@
 import grpc from '@grpc/grpc-js';
+import logger from '../../../../shared/utils/logger.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
@@ -28,9 +29,9 @@ export const startPaymentGrpcServer = () => {
 
   grpcServer.bindAsync(address, grpc.ServerCredentials.createInsecure(), (error, port) => {
     if (error) {
-      console.error('Failed to start Payment gRPC server:', error);
+      logger.error('Failed to start Payment gRPC server', { error: error.message });
       process.exit(1);
     }
-    console.log(`Payment gRPC server running on port ${port}`);
+    logger.info(`Payment gRPC server running on port ${port}`);
   });
 };

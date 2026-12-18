@@ -1,4 +1,5 @@
 import grpc from '@grpc/grpc-js';
+import logger from '../../../../shared/utils/logger.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
@@ -38,11 +39,11 @@ export const startGrpcServer = () => {
     grpc.ServerCredentials.createInsecure(),
     (error, port) => {
       if (error) {
-        console.error('Failed to start Auth gRPC server:', error);
+        logger.error('Failed to start Auth gRPC server', { error: error.message });
         process.exit(1);
       }
 
-      console.log(`Auth gRPC server running on port ${port}`);
+      logger.info(`Auth gRPC server running on port ${port}`);
     },
   );
 };

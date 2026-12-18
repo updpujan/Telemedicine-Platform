@@ -34,8 +34,7 @@ export const consumeAppointmentReminderEvents = async () => {
           return;
         }
 
-        const { appointment_id, patient_user_id, doctor_user_id, appointment_datetime } =
-          event.data;
+        const { patient_user_id, doctor_user_id, appointment_datetime } = event.data;
 
         // Extract the appointment start time.
         const startTime = new Date(appointment_datetime).toLocaleTimeString('en-NP', {
