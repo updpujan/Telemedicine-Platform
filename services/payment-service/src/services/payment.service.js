@@ -579,7 +579,7 @@ export const getPaymentHistory = async ({
 }) => {
   const where = {};
 
-  // 1. Filter payment history according to user role.
+  // Apply role-based access filtering.
   if (role === 'PATIENT') {
     const [profile] = await sequelize.query(
       `SELECT id
@@ -616,7 +616,7 @@ export const getPaymentHistory = async ({
     throw new AppError(7, 'This role cannot view payment history');
   }
 
-  // 2. Filter by payment status.
+  // Apply the payment status filter.
   if (status && status !== 'ALL') {
     const allowedStatuses = [
       'INITIATED',
@@ -635,7 +635,7 @@ export const getPaymentHistory = async ({
     where.status = status;
   }
 
-  // 3. Filter by payment creation date.
+  // Apply the creation date range.
   if (fromDate || toDate) {
     where.created_at = {};
 
@@ -648,7 +648,7 @@ export const getPaymentHistory = async ({
     }
   }
 
-  // 4. Retrieve payment records with pagination using the Payment model.
+  // Fetch the requested page.
   const { count, rows } = await Payment.findAndCountAll({
     where,
     order: [['created_at', 'DESC']],
@@ -658,7 +658,7 @@ export const getPaymentHistory = async ({
 
   const payments = [];
 
-  // 5. Retrieve related appointment, package, and patient details.
+  // Load related appointment, package, and patient details.
   if (rows.length > 0) {
     const appointmentIds = uniquePositiveIds(rows.map((p) => p.appointment_id));
 
@@ -728,7 +728,7 @@ export const getPaymentHistory = async ({
     totalCount: count,
   });
 
-  // 6. Return payment history and centralized pagination.
+  // Return the page with pagination metadata.
   return {
     payments,
     pagination: createPagination(count, payments, limit, offset),

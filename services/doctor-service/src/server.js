@@ -12,8 +12,6 @@ const PORT = process.env.DOCTOR_SERVICE_PORT;
 const startServer = async () => {
   try {
     await sequelize.authenticate();
-    //console.log('Database connection Sucess: Doctor Service');
-
     try {
       await redisClient.connect();
       logger.info('Redis connection Sucess: Doctor Service');

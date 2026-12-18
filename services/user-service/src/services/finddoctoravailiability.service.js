@@ -27,14 +27,14 @@ export const bookAppointment = async ({
       throw new AppError(5, 'Patient profile not found. Create your profile first');
     }
 
-    // 2. Get dynamically generated availability from Doctor Service.
+    // Fetch current availability from Doctor Service.
     const { days, doctorProfileId } = await getPackageAvailability({
       doctorPackageId: package_id,
       offset: 0,
       limit: 100,
     });
 
-    // 3. Find the requested date.
+    // Find the requested date.
     const day = days.find((d) => d.date === appointment_date);
 
     if (!day) {
@@ -47,8 +47,7 @@ export const bookAppointment = async ({
       throw new AppError(5, 'No availability found for this date');
     }
 
-    // 4. Check whether the requested time is one of the
-    // dynamically generated package-duration slots.
+    // Verify the requested time matches a package-duration slot.
     const isAvailableInDoctorService = day.available.some(
       (slot) => slot.start_time === start_time && slot.end_time === end_time,
     );
@@ -65,9 +64,7 @@ export const bookAppointment = async ({
       throw new AppError(9, 'This slot is not available');
     }
 
-    // 5. Create a temporary reservation in the database.
-    // The repository locks the doctor row and checks for
-    // existing active holds and confirmed appointments.
+    // Reserve the slot under the repository's doctor-row lock.
     const appointment = await appointmentRepository.createAppointmentWithHold({
       patient_id: patientProfile.id,
       doctor_id: doctorProfileId,
