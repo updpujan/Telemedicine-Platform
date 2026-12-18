@@ -11,6 +11,7 @@ const swaggerFiles = {
   doctor: 'doctor.yaml',
   'doctor-packages': 'doctor-packages.yaml',
   payment: 'payment.yaml',
+  notification: 'notification.yaml',
   user: 'user.yaml',
   specializations: 'specializations.yaml',
 };
