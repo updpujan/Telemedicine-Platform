@@ -5,7 +5,6 @@ import {
   syncAppointments,
   publishPendingAppointmentReminders,
 } from '../services/manageUpcommingAppointments.js';
-import logger from '../../../../shared/utils/logger.js';
 
 let isRunning = false;
 const startAppointmentReminderCron = async () => {
