@@ -5,9 +5,10 @@ let userProfile;
 let applicationRows;
 let applicantInfo;
 let reviewResult;
+let createdApplication;
 
 const applicationRepository = {
-  addDoctorRole: mock.fn(async () => undefined),
+  addDoctorRole: mock.fn(async () => createdApplication),
   getDoctorRoleApplications: mock.fn(async () => ({ rows: [], count: 0 })),
   cancelRoleApplication: mock.fn(async () => undefined),
   updateDoctorRoleApplication: mock.fn(async () => reviewResult),
@@ -23,7 +24,12 @@ const doctorProfileRepository = {
 const userClient = {
   getUserProfile: mock.fn(async () => userProfile),
   getUserInfoBatch: mock.fn(async () => applicantInfo),
+  getUsersByRole: mock.fn(async () => []),
 };
+const notificationClient = {
+  createNotification: mock.fn((_request, callback) => callback(null, { status: 200 })),
+};
+const appointmentRepository = {};
 
 const serviceUrl = new URL('../services/doctor.service.js', import.meta.url);
 mock.module(new URL('../repositories/doctor-application.repository.js', serviceUrl).href, {
@@ -35,6 +41,12 @@ mock.module(new URL('../repositories/doctor-profile.repository.js', serviceUrl).
 mock.module(new URL('../grpc/clients/user.client.js', serviceUrl).href, {
   exports: userClient,
 });
+mock.module(new URL('../grpc/clients/notification.client.js', serviceUrl).href, {
+  exports: { default: notificationClient },
+});
+mock.module(new URL('../repositories/appointment.repo.js', serviceUrl).href, {
+  exports: { default: appointmentRepository },
+});
 
 const { applyDoctorRole, getAllDoctorApplications, reviewDoctorApplicationService } = await import(
   serviceUrl.href
@@ -42,9 +54,10 @@ const { applyDoctorRole, getAllDoctorApplications, reviewDoctorApplicationServic
 
 beforeEach(() => {
   userProfile = { profile_exists: true };
+  createdApplication = { id: 44, user_id: 25, kyc_status: 'PENDING' };
   applicationRows = [];
   applicantInfo = [];
-  reviewResult = 1;
+  reviewResult = { id: 1, user_id: 25, kyc_status: 'APPROVED' };
 
   for (const fn of [
     applicationRepository.addDoctorRole,
@@ -56,6 +69,7 @@ beforeEach(() => {
     doctorProfileRepository.getDoctorProfile,
     userClient.getUserProfile,
     userClient.getUserInfoBatch,
+    userClient.getUsersByRole,
   ]) {
     fn.mock.resetCalls();
   }
@@ -107,7 +121,7 @@ describe('reviewDoctorApplicationService', () => {
       'Application Approved',
     );
 
-    reviewResult = 0;
+    reviewResult = { id: 2, user_id: 25, kyc_status: 'REJECTED' };
     assert.equal(
       await reviewDoctorApplicationService({ applicationId: 2 }),
       'Application Rejected',

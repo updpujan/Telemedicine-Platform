@@ -2,7 +2,7 @@ import { QueryTypes } from 'sequelize';
 import sequelize from '../../../../shared/config/database.js';
 
 const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
-  // Step 1: Retrieve confirmed appointments within the datetime range
+  // Find confirmed appointments in the requested time range.
   const appointments = await sequelize.query(
     `
         SELECT
@@ -31,7 +31,7 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
     return [];
   }
 
-  // Step 2: Filter appointments having a SCHEDULE chat room
+  // Keep appointments with a scheduled chat room.
   const appointmentIds = appointments.map((appointment) => appointment.id);
 
   const scheduledChatRooms = await sequelize.query(
@@ -59,7 +59,7 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
     scheduledAppointmentIds.has(Number(appointment.id)),
   );
 
-  // Step 3: Retrieve patient and doctor user IDs
+  // Resolve patient and doctor user IDs.
   const result = await Promise.all(
     filteredAppointments.map(async (appointment) => {
       const [patient] = await sequelize.query(
@@ -92,7 +92,7 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
         },
       );
 
-      // Skip appointments if either profile does not exist
+      // Skip appointments with missing profiles.
       if (!patient || !doctor) {
         return null;
       }

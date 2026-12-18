@@ -1,0 +1,139 @@
+openapi: 3.0.3
+info:
+  title: Telemedicine Platform Notification API
+  version: 1.0.0
+  description: Read and mark notifications for the authenticated account.
+servers:
+  - url: /
+tags:
+  - name: Notifications
+paths:
+  /api/v1/notifications/{id}:
+    get:
+      tags: [Notifications]
+      summary: Fetch a notification belonging to the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification fetched successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/notifications/user/ID:
+    get:
+      tags: [Notifications]
+      summary: List notifications for the authenticated user
+      description: The route has no query validation middleware; `limit` and `offset` are forwarded if supplied.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Notifications and pagination returned by notification-service.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification marked as read; the success response has no data field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    SuccessResponse:
+      type: object
+      required: [sucess, message]
+      properties:
+        sucess:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          description: Notification object or notification array returned by the service.
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+        pagination:
+          type: object
+          additionalProperties: true
+    MessageResponse:
+      type: object
+      required: [sucess, message]
+      properties:
+        sucess:
+          type: boolean
+          example: true
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [sucess, message]
+      properties:
+        sucess:
+          type: boolean
+        message:
+          type: string
+        reason: {}
+  responses:
+    Error:
+      description: Authentication, resource, or upstream error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

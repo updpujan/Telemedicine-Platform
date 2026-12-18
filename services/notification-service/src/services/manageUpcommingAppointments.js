@@ -1,4 +1,4 @@
-import { consumeAppointmentReminderEvents } from '../consumer/appointment-reminder.js';
+import { publishAppointmentReminderEvent } from '../events/appointment-reminder.publisher.js';
 import logger from '../../../../shared/utils/logger.js';
 
 const appointmentReminders = new Map();
@@ -64,7 +64,7 @@ export const publishPendingAppointmentReminders = async () => {
 
   for (const reminder of pendingReminders) {
     try {
-      await consumeAppointmentReminderEvents(reminder);
+      await publishAppointmentReminderEvent(reminder);
 
       // Mark as published only after RabbitMQ confirms.
       const appointmentData = appointmentReminders.get(reminder.appointment_id);
@@ -73,7 +73,9 @@ export const publishPendingAppointmentReminders = async () => {
         appointmentData.reminders.tenMinute = true;
       }
     } catch (error) {
-      logger.error(`Failed to publish reminder for appointment ${reminder.appointment_id}:`, error);
+      logger.error(`Failed to publish reminder for appointment ${reminder.appointment_id}`, {
+        error: error.message,
+      });
     }
   }
 };

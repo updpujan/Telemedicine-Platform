@@ -220,9 +220,9 @@ describe('Socket.IO Chat Rooms & Messages', () => {
 
     const receivedByDoctor = await doctorMessagePromise;
     assert.equal(sendAck.ok, true);
-    assert.equal(sendAck.data.sender_id, 101);
-    assert.equal(receivedByDoctor.sender_id, 101);
-    assert.equal(receivedByDoctor.content, 'Hello Doctor');
+    assert.equal(sendAck.message, 'Message sent successfully');
+    assert.equal(receivedByDoctor.data.content, 'Hello Doctor');
+    assert.equal(chatMessageRepoMock.create.mock.calls.at(-1).arguments[0].sender_id, 101);
     assert.equal(patientReceivedSelf, false);
     assert.equal(outsiderReceived, false);
 
@@ -291,7 +291,7 @@ describe('Online Users & Notification Socket Infrastructure', () => {
     const p1 = new Promise((resolve) => tab1.once('notification:new', resolve));
     const p2 = new Promise((resolve) => tab2.once('notification:new', resolve));
 
-    const sent = sendNotificationToUser(101, { title: 'Test', body: 'Hello' });
+    const sent = await sendNotificationToUser(101, { title: 'Test', body: 'Hello' });
     assert.equal(sent, true);
 
     const [n1, n2] = await Promise.all([p1, p2]);
@@ -308,6 +308,6 @@ describe('Online Users & Notification Socket Infrastructure', () => {
     tab2.disconnect();
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(isUserOnline(101), false);
-    assert.equal(sendNotificationToUser(101, { title: 'Offline' }), false);
+    assert.equal(await sendNotificationToUser(101, { title: 'Offline' }), false);
   });
 });

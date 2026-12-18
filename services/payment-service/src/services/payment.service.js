@@ -6,15 +6,6 @@ import sequelize from '../../../../shared/config/database.js';
 import logger from '../../../../shared/utils/logger.js';
 import Payment from '../models/Payment.js';
 import { toPaymentDTO, toPaymentHistoryItemDTO } from '../utils/paymentDto.js';
-import notificationClient from '../grpc/clients/notification.client.js';
-
-const sendNotification = (request) =>
-  new Promise((resolve, reject) => {
-    notificationClient.createNotification(request, (error, response) => {
-      if (error) return reject(error);
-      resolve(response);
-    });
-  });
 
 const ACTIVE_PAYMENT_STATUSES = ['INITIATED', 'PENDING'];
 
@@ -588,7 +579,7 @@ export const getPaymentHistory = async ({
 }) => {
   const where = {};
 
-  // 1. Filter payment history according to user role.
+  // Apply role-based access filtering.
   if (role === 'PATIENT') {
     const [profile] = await sequelize.query(
       `SELECT id
@@ -625,7 +616,7 @@ export const getPaymentHistory = async ({
     throw new AppError(7, 'This role cannot view payment history');
   }
 
-  // 2. Filter by payment status.
+  // Apply the payment status filter.
   if (status && status !== 'ALL') {
     const allowedStatuses = [
       'INITIATED',
@@ -644,7 +635,7 @@ export const getPaymentHistory = async ({
     where.status = status;
   }
 
-  // 3. Filter by payment creation date.
+  // Apply the creation date range.
   if (fromDate || toDate) {
     where.created_at = {};
 
@@ -657,7 +648,7 @@ export const getPaymentHistory = async ({
     }
   }
 
-  // 4. Retrieve payment records with pagination using the Payment model.
+  // Fetch the requested page.
   const { count, rows } = await Payment.findAndCountAll({
     where,
     order: [['created_at', 'DESC']],
@@ -667,7 +658,7 @@ export const getPaymentHistory = async ({
 
   const payments = [];
 
-  // 5. Retrieve related appointment, package, and patient details.
+  // Load related appointment, package, and patient details.
   if (rows.length > 0) {
     const appointmentIds = uniquePositiveIds(rows.map((p) => p.appointment_id));
 
@@ -737,57 +728,73 @@ export const getPaymentHistory = async ({
     totalCount: count,
   });
 
-  // 6. Return payment history and centralized pagination.
+  // Return the page with pagination metadata.
   return {
     payments,
     pagination: createPagination(count, payments, limit, offset),
   };
 };
 
+const PAYMENT_EXPIRY_BATCH_SIZE = 100;
+let expirationJobRunning = false;
+
 export const expireStalePayments = async () => {
+  if (expirationJobRunning) return 0;
+  expirationJobRunning = true;
   const now = new Date();
-
-  const expiredIds = await Payment.findAll({
-    attributes: ['id'],
-    where: {
-      status: { [Op.in]: ACTIVE_PAYMENT_STATUSES },
-      expires_at: { [Op.lte]: now },
-    },
-  });
-
   let expiredCount = 0;
-
-  for (const { id } of expiredIds) {
-    await sequelize.transaction(async (transaction) => {
-      const payment = await Payment.findByPk(id, {
-        transaction,
-        lock: transaction.LOCK.UPDATE,
+  try {
+    while (true) {
+      const expiredIds = await Payment.findAll({
+        attributes: ['id'],
+        where: {
+          status: { [Op.in]: ACTIVE_PAYMENT_STATUSES },
+          expires_at: { [Op.lte]: now },
+        },
+        order: [
+          ['expires_at', 'ASC'],
+          ['id', 'ASC'],
+        ],
+        limit: PAYMENT_EXPIRY_BATCH_SIZE,
       });
 
-      if (
-        !payment ||
-        !ACTIVE_PAYMENT_STATUSES.includes(payment.status) ||
-        payment.expires_at > now
-      ) {
-        return;
+      if (!expiredIds.length) break;
+
+      for (const { id } of expiredIds) {
+        await sequelize.transaction(async (transaction) => {
+          const payment = await Payment.findByPk(id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+          });
+
+          if (
+            !payment ||
+            !ACTIVE_PAYMENT_STATUSES.includes(payment.status) ||
+            new Date(payment.expires_at) > now
+          )
+            return;
+
+          await payment.update({ status: 'EXPIRED' }, { transaction });
+          await setAppointmentCancelled(
+            payment.appointment_id,
+            'Payment hold expired',
+            transaction,
+          );
+          expiredCount++;
+          logger.info('Stale payment expired', {
+            paymentId: payment.id,
+            appointmentId: payment.appointment_id,
+          });
+        });
       }
 
-      await payment.update({ status: 'EXPIRED' }, { transaction });
+      if (expiredIds.length < PAYMENT_EXPIRY_BATCH_SIZE) break;
+    }
 
-      await setAppointmentCancelled(payment.appointment_id, 'Payment hold expired', transaction);
-
-      expiredCount++;
-
-      logger.info('Stale payment expired', {
-        paymentId: payment.id,
-        appointmentId: payment.appointment_id,
-      });
-    });
-  }
-
-  if (expiredCount > 0) {
-    logger.info('Stale payment expiration process completed', {
-      expiredCount,
-    });
+    if (expiredCount > 0)
+      logger.info('Stale payment expiration process completed', { expiredCount });
+    return expiredCount;
+  } finally {
+    expirationJobRunning = false;
   }
 };

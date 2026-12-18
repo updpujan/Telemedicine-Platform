@@ -1,6 +1,7 @@
 import { getRabbitMQChannel } from '../config/rabbitmq.js';
 import { sendNotification } from '../grpc/clients/notification.socket.client.js';
 import logger from '../../../../shared/utils/logger.js';
+import { routeFailedMessage, setupRetryTopology } from './retry.js';
 
 const EXCHANGE_NAME = 'telemedicine.events';
 const QUEUE_NAME = 'notification.appointment-reminder';
@@ -18,6 +19,7 @@ export const consumeAppointmentReminderEvents = async () => {
   });
 
   await channel.bindQueue(QUEUE_NAME, EXCHANGE_NAME, ROUTING_KEY);
+  await setupRetryTopology(channel, QUEUE_NAME, ROUTING_KEY);
 
   await channel.prefetch(1);
 
@@ -30,12 +32,15 @@ export const consumeAppointmentReminderEvents = async () => {
         const event = JSON.parse(message.content.toString());
 
         if (event.event !== 'appointment.reminder') {
-          channel.ack(message);
+          await routeFailedMessage(channel, message, ROUTING_KEY, true);
           return;
         }
 
-        const { __appointment_id, patient_user_id, doctor_user_id, appointment_datetime } =
-          event.data;
+        const { patient_user_id, doctor_user_id, appointment_datetime } = event.data;
+        if (!patient_user_id || !doctor_user_id || !appointment_datetime) {
+          await routeFailedMessage(channel, message, QUEUE_NAME, ROUTING_KEY, true);
+          return;
+        }
 
         // Extract the appointment start time.
         const startTime = new Date(appointment_datetime).toLocaleTimeString('en-NP', {
@@ -55,9 +60,19 @@ export const consumeAppointmentReminderEvents = async () => {
 
         channel.ack(message);
       } catch (error) {
-        logger.error('Failed to process appointment reminder:', error);
+        logger.error('Failed to process appointment reminder', { error: error.message });
 
-        channel.nack(message, false, true);
+        try {
+          const disposition = await routeFailedMessage(
+            channel,
+            message,
+            ROUTING_KEY,
+            error instanceof SyntaxError,
+          );
+          logger.warn('Appointment reminder processing failed', { disposition });
+        } catch {
+          logger.error('Failed to route appointment reminder for retry');
+        }
       }
     },
     { noAck: false },

@@ -1,4 +1,5 @@
 import grpc from '@grpc/grpc-js';
+import logger from '../../../../shared/utils/logger.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';

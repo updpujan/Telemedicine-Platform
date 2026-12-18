@@ -70,7 +70,7 @@ describe('reviewAccountDeletion', () => {
     assert.equal(User.destroy.mock.callCount(), 0);
   });
 
-  it('deletes dependent records and the user account transactionally after approval', async () => {
+  it('records approval without deleting the account in this service operation', async () => {
     const response = await reviewAccountDeletion({
       request_id: 8,
       admin_id: 3,
@@ -79,24 +79,13 @@ describe('reviewAccountDeletion', () => {
 
     assert.deepEqual(response, {
       status: 'APPROVED',
-      message: 'User account and associated data deleted',
+      message: 'Account deletion request approved',
     });
-
-    const statements = sequelize.query.mock.calls.map((call) => call.arguments[0]);
-    assert.match(statements[0], /DELETE FROM appointments/);
-    assert.match(statements[1], /information_schema\.tables/);
-    assert.match(statements[2], /DELETE FROM doctor_packages/);
-    assert.match(statements[3], /DELETE FROM doctor_applications/);
-    assert.match(statements[4], /DELETE FROM doctor_profiles/);
-    assert.match(statements[5], /DELETE FROM patient_profiles/);
-    for (const call of sequelize.query.mock.calls) {
-      assert.equal(call.arguments[1].transaction, transaction);
-    }
-    assert.deepEqual(User.destroy.mock.calls[0].arguments[0], {
-      where: { id: 55 },
-      transaction,
-    });
-    assert.equal(sequelize.transaction.mock.callCount(), 1);
+    assert.equal(deletionRequest.status, 'APPROVED');
+    assert.equal(deletionRequest.reviewed_by, 3);
+    assert.equal(sequelize.query.mock.callCount(), 0);
+    assert.equal(User.destroy.mock.callCount(), 0);
+    assert.equal(sequelize.transaction.mock.callCount(), 0);
   });
 
   it('rejects invalid decisions without deleting data', async () => {

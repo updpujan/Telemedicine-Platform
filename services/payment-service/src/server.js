@@ -15,7 +15,7 @@ const startServer = async () => {
       expireStalePayments().catch((error) => {
         logger.error('Failed to expire payment holds:', error);
       });
-    }, 10_000);
+    }, 60_000);
 
     expiryTimer.unref();
   } catch (error) {

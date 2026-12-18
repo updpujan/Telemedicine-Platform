@@ -2,6 +2,7 @@ import grpc from '@grpc/grpc-js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
+import logger from '../../../../shared/utils/logger.js';
 
 import {
   createNotificationHandler,
@@ -33,9 +34,9 @@ export const startGrpcServer = () => {
   grpcServer.bindAsync(
     `${NOTIFICATION_GRPC_URL}`,
     grpc.ServerCredentials.createInsecure(),
-    (error, __port) => {
+    (error, _port) => {
       if (error) {
-        logger.error('Failed to start Notification gRPC server:', error);
+        logger.error('Failed to start Notification gRPC server', { error: error.message });
         process.exit(1);
       }
       logger.info(`Notification gRPC server started on ${NOTIFICATION_GRPC_URL}`);

@@ -14,6 +14,10 @@ const doctorPackageRepository = {
   getDoctorPackageById: mock.fn(async () => doctorPackage),
   getDoctorPackageByProfileId: mock.fn(async () => doctorPackage),
 };
+const redisClient = {
+  get: mock.fn(async () => null),
+  setEx: mock.fn(async () => 'OK'),
+};
 
 const serviceUrl = new URL('../services/doctor.availability.js', import.meta.url);
 mock.module(new URL('../repositories/doctor-availability.repository.js', serviceUrl).href, {
@@ -28,6 +32,9 @@ mock.module(new URL('../repositories/doctor-profile.repository.js', serviceUrl).
 });
 mock.module(new URL('../repositories/doctor.packages.js', serviceUrl).href, {
   exports: doctorPackageRepository,
+});
+mock.module(new URL('../config/redis.js', serviceUrl).href, {
+  exports: { default: redisClient },
 });
 
 const { createDoctorAvailability, getPackageAvailability } = await import(serviceUrl.href);
@@ -55,6 +62,8 @@ beforeEach(() => {
     doctorPackageRepository.getDocotorPackageID,
     doctorPackageRepository.getDoctorPackageById,
     doctorPackageRepository.getDoctorPackageByProfileId,
+    redisClient.get,
+    redisClient.setEx,
   ]) {
     fn.mock.resetCalls();
   }
@@ -84,6 +93,43 @@ describe('createDoctorAvailability', () => {
 });
 
 describe('getPackageAvailability', () => {
+  it('returns a valid Redis cache entry without querying MySQL', async () => {
+    const cached = { days: [], pagination: { total: 0 } };
+    redisClient.get.mock.mockImplementation(async () => JSON.stringify(cached));
+    const result = await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 3 });
+    assert.deepEqual(result, cached);
+    assert.equal(doctorPackageRepository.getDoctorPackageById.mock.callCount(), 0);
+  });
+
+  it('falls back to MySQL when Redis read fails', async () => {
+    redisClient.get.mock.mockImplementation(async () => {
+      throw new Error('Redis unavailable');
+    });
+    await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 });
+    assert.equal(doctorPackageRepository.getDoctorPackageById.mock.callCount(), 1);
+    assert.equal(doctorAvailabilityRepository.getAvailabilityDates.mock.callCount(), 1);
+  });
+
+  it('returns MySQL availability when writing the cache fails', async () => {
+    redisClient.setEx.mock.mockImplementation(async () => {
+      throw new Error('Redis write failed');
+    });
+    const result = await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 });
+    assert.ok(result.days);
+    assert.equal(doctorAvailabilityRepository.getAvailabilityDates.mock.callCount(), 1);
+  });
+
+  it('preserves MySQL errors when the source-of-truth query fails', async () => {
+    const databaseError = new Error('database unavailable');
+    doctorAvailabilityRepository.getAvailabilityDates.mock.mockImplementation(async () => {
+      throw databaseError;
+    });
+    await assert.rejects(
+      getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 }),
+      (error) => error === databaseError,
+    );
+  });
+
   it('returns calendar days in order, including empty days between availability dates', async () => {
     const today = getNepalToday();
     const thirdDay = addDays(today, 2);
@@ -94,7 +140,6 @@ describe('getPackageAvailability', () => {
     const result = await getPackageAvailability({
       doctor_package_id: doctorPackage.id,
       user_id: 42,
-      role: 'DOCTOR',
       offset: 0,
       limit: 3,
     });
@@ -125,7 +170,6 @@ describe('getPackageAvailability', () => {
     await getPackageAvailability({
       doctor_package_id: 99,
       user_id: 42,
-      role: 'DOCTOR',
       offset: 0,
       limit: 1,
     });
@@ -142,7 +186,6 @@ describe('getPackageAvailability', () => {
       getPackageAvailability({
         doctor_package_id: 0,
         user_id: 42,
-        role: 'DOCTOR',
         offset: 0,
         limit: 1,
       }),
@@ -156,7 +199,6 @@ describe('getPackageAvailability', () => {
     await getPackageAvailability({
       doctor_package_id: doctorPackage.id,
       user_id: 42,
-      role: 'PHARMACIST',
       offset: 0,
       limit: 1,
     });

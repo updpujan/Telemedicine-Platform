@@ -58,7 +58,8 @@ describe('POST /api/v1/auth/register', () => {
       status: 201,
       message: 'User registered successfully',
     });
-    const { phone_number, ...bodyWithoutPhone } = body;
+    const bodyWithoutPhone = { ...body };
+    delete bodyWithoutPhone.phone_number;
 
     const res = await request(app).post('/api/v1/auth/register').send(bodyWithoutPhone);
 

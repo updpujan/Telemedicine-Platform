@@ -1,227 +1,127 @@
 openapi: 3.0.3
 info:
-  title: Telemedicine Platform Appointment API
+  title: Telemedicine Platform Appointment Queries
   version: 1.0.0
-  description: Appointment booking and listing.
+  description: Lists appointments belonging to the authenticated doctor or patient.
 servers:
   - url: /
-    description: Current gateway host
 tags:
-  - name: Appointment
-    description: Appointment booking and listing.
+  - name: Appointments
 paths:
-  /api/v1/appointment/appointments:
-    post:
-      tags:
-        - Appointment
-      summary: Book an appointment
-      description: Requires an authenticated PATIENT user.
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AppointmentRequest'
-            example:
-              doctor_id: 12
-              appointment_time: 2026-12-10T09:30:00Z
-      responses:
-        '201':
-          description: Appointment created.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuccessResponse'
-              example:
-                sucess: true
-                message: Appointment created successfully
-                data: {}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/UpstreamError'
+  /api/v1/appointment/doctor/appointments:
     get:
-      tags:
-        - Appointment
-      summary: List the current patient’s appointments
-      description: Requires an authenticated PATIENT user.
+      tags: [Appointments]
+      summary: List the authenticated doctor's appointments
+      description: Requires a DOCTOR access token.
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Status'
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: Appointments and pagination metadata.
+          description: Appointment list with pagination returned by the appointment service.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-              example:
-                sucess: true
-                message: Appointments retrieved successfully
-                data: []
-                pagination:
-                  offset: 0
-                  limit: 10
-                  total: 0
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/Error'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          $ref: '#/components/responses/Error'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          $ref: '#/components/responses/Error'
         default:
-          $ref: '#/components/responses/UpstreamError'
+          $ref: '#/components/responses/Error'
+  /api/v1/appointment/patient/appointments:
+    get:
+      tags: [Appointments]
+      summary: List the authenticated patient's appointments
+      description: Requires a PATIENT access token.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Appointment list with pagination returned by the appointment service.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
 components:
   parameters:
-    Offset:
-      name: offset
+    Status:
+      name: status
       in: query
-      description: Number of records to skip.
+      required: false
       schema:
-        type: integer
-        minimum: 0
-        default: 0
+        type: string
+        enum: [ALL, PENDING, CONFIRMED, CANCELLED, REJECTED, COMPLETED, NO_SHOW]
+        default: ALL
     Limit:
       name: limit
       in: query
-      description: Maximum number of records to return (maximum 100).
       schema:
         type: integer
         minimum: 1
         maximum: 100
         default: 10
-  responses:
-    BadRequest:
-      description: Request is invalid or failed input validation.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            sucess: false
-            message: BAD_REQUEST
-            reason:
-              - field: body.email
-                message: Invalid email address
-    Unauthorized:
-      description: Authentication is missing or invalid, or credentials were rejected.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            sucess: false
-            message: UNAUTHORIZED
-            reason: Invalid or missing token
-    Forbidden:
-      description: The authenticated user does not have permission for this operation.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            sucess: false
-            message: FORBIDDEN
-            reason: You are not authorized to access this resource
-    Conflict:
-      description: Request conflicts with an existing resource or state.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            sucess: false
-            message: CONFLICT
-            reason: Resource already exists or conflicts with current state
-    UpstreamError:
-      description: Gateway or upstream service error (including 5xx service failures and timeouts).
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            sucess: false
-            message: SERVICE_UNAVAILABLE
-            reason: Upstream service is unavailable
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   schemas:
-    AppointmentRequest:
-      type: object
-      required:
-        - doctor_id
-        - appointment_time
-      properties:
-        doctor_id:
-          type: integer
-          minimum: 1
-        appointment_time:
-          type: string
-          minLength: 1
-          description: Appointment date/time value.
-      additionalProperties: true
     SuccessResponse:
       type: object
-      required:
-        - sucess
-        - message
+      required: [sucess, message]
       properties:
         sucess:
           type: boolean
           example: true
         message:
           type: string
+          example: Appointments retrieved successfully
         data:
-          description: Endpoint-specific result; omitted for operations without a data result.
-          oneOf:
-            - type: object
-              additionalProperties: true
-            - type: array
-              items: {}
-            - type: string
-            - type: number
-            - type: boolean
+          type: array
+          items:
+            type: object
+            additionalProperties: true
         pagination:
           type: object
-          description: Pagination metadata for list endpoints.
           additionalProperties: true
     ErrorResponse:
       type: object
-      required:
-        - sucess
-        - message
+      required: [sucess, message]
       properties:
         sucess:
           type: boolean
-          example: false
         message:
           type: string
-          example: BAD_REQUEST
-        reason:
-          description: Error detail; validation failures return field/message objects.
-          oneOf:
-            - type: string
-            - type: array
-              items:
-                type: object
-                properties:
-                  field:
-                    type: string
-                    example: body.email
-                  message:
-                    type: string
-                    example: Invalid email address
+        reason: {}
+  responses:
+    Error:
+      description: Validation, authentication, authorization, or upstream error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token returned by the login endpoint.

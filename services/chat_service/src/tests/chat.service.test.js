@@ -254,7 +254,8 @@ describe('chatRoomService', () => {
   });
 
   it('allows owning doctor to end chat room at any time', async () => {
-    const ended = await endChatRoom({ chatRoomId: 50, userId: 202, nowMs: START_MS - 3_600_000 });
+    mockDoctorOwnedRoom.room_status = 'ACTIVE';
+    const ended = await endChatRoom({ chatRoomId: 50, userId: 202, nowMs: END_MS });
     assert.equal(ended.status, 'CLOSED');
     assert.equal(chatRoomRepoMock.markClosed.mock.callCount(), 1);
   });

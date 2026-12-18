@@ -1,14 +1,4 @@
-/**
- * Shared test setup for gateway route tests.
- *
- * Every gRPC client is replaced with a plain object, so tests never need the
- * downstream services running. Each test assigns the client method it needs, e.g.
- *
- *   clients.auth.loginUser = grpcReply({ accessToken: 'abc' });
- *
- * IMPORTANT: import this file BEFORE app.js (use `await loadApp()`), because
- * mock.module only affects modules that are imported after it is called.
- */
+// Register gRPC client mocks before loading app.js; module mocks affect later imports.
 import { mock } from 'node:test';
 import jwt from 'jsonwebtoken';
 

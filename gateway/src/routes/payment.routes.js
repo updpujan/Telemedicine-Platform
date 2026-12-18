@@ -22,7 +22,7 @@ router.get(
   validationMiddleware({ query: paymentHistoryQuerySchema }),
   getPaymentHistoryController,
 );
-router.get('/ok', (req, res) => {
+router.get('/ok', (_req, res) => {
   res.send('Payment successful');
 });
 
