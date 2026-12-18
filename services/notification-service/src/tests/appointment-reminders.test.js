@@ -1,9 +1,9 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
-const publish = mock.fn(async () => undefined);
-mock.module(new URL('../consumer/appointment-reminder.js', import.meta.url).href, {
-  exports: { consumeAppointmentReminderEvents: publish },
+const publish = mock.fn(async () => true);
+mock.module(new URL('../events/appointment-reminder.publisher.js', import.meta.url).href, {
+  exports: { publishAppointmentReminderEvent: publish },
 });
 
 const reminders = await import('../services/manageUpcommingAppointments.js');
@@ -18,11 +18,19 @@ const appointment = (appointment_id, appointment_datetime = new Date(Date.now() 
 describe('appointment reminder state', () => {
   it('adds appointments and publishes each pending reminder once', async () => {
     reminders.syncAppointments([appointment('a')]);
-    assert.equal(reminders.getPendingAppointmentReminders().length, 1);
+    const pending = reminders.getPendingAppointmentReminders();
+    assert.equal(pending.length, 1);
 
     await reminders.publishPendingAppointmentReminders();
 
     assert.equal(publish.mock.callCount(), 1);
+    assert.deepEqual(publish.mock.calls[0].arguments[0], {
+      appointment_id: 'a',
+      patient_user_id: 11,
+      doctor_user_id: 22,
+      appointment_datetime: pending[0].appointment_datetime,
+      reminder_type: 'TEN_MINUTE',
+    });
     assert.equal(reminders.getPendingAppointmentReminders().length, 0);
   });
 
@@ -53,5 +61,18 @@ describe('appointment reminder state', () => {
     assert.equal(publish.mock.callCount(), callsBefore + 2);
     assert.equal(reminders.getPendingAppointmentReminders().length, 1);
     assert.equal(reminders.getPendingAppointmentReminders()[0].appointment_id, 'failed');
+  });
+
+  it('keeps a failed reminder pending so a later cron run can retry it', async () => {
+    reminders.syncAppointments([appointment('retry')]);
+    publish.mock.mockImplementationOnce(async () => {
+      throw new Error('temporary broker failure');
+    });
+
+    await reminders.publishPendingAppointmentReminders();
+    assert.equal(reminders.getPendingAppointmentReminders()[0].appointment_id, 'retry');
+
+    await reminders.publishPendingAppointmentReminders();
+    assert.equal(reminders.getPendingAppointmentReminders().length, 0);
   });
 });
