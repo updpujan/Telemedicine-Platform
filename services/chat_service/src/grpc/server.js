@@ -3,6 +3,7 @@ import logger from '../../../../shared/utils/logger.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
+import logger from '../../../../shared/utils/logger.js';
 import {
   endChatRoomHandler,
   getChatHistoryHandler,
@@ -36,7 +37,7 @@ const startGrpcServer = () =>
   new Promise((resolve, reject) => {
     grpcServer.bindAsync(CHAT_GRPC_URL, grpc.ServerCredentials.createInsecure(), (error, port) => {
       if (error) {
-        logger.error('Failed to start Chat gRPC server', { error: error.message });
+        logger.error('Failed to start Chat gRPC server:', error);
         reject(error);
         process.exit(1);
       }

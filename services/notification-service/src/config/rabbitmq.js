@@ -11,11 +11,11 @@ export const connectRabbitMQ = async () => {
     channel = await connection.createConfirmChannel();
 
     connection.on('error', (error) => {
-      logger.error('RabbitMQ connection error', { error: error.message });
+      logger.error('RabbitMQ connection error:', error);
     });
 
     connection.on('close', () => {
-      logger.warn('RabbitMQ connection closed');
+      logger.info('RabbitMQ connection closed');
       connection = null;
       channel = null;
     });
@@ -24,7 +24,7 @@ export const connectRabbitMQ = async () => {
 
     return channel;
   } catch (error) {
-    logger.error('RabbitMQ connection failed', { error: error.message });
+    logger.error('RabbitMQ connection failed:', error);
     throw error;
   }
 };
@@ -47,7 +47,7 @@ export const closeRabbitMQ = async () => {
 
     logger.info('RabbitMQ connection closed successfully');
   } catch (error) {
-    logger.error('Error closing RabbitMQ connection', { error: error.message });
+    logger.error('Error closing RabbitMQ connection:', error);
     throw error;
   }
 };

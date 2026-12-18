@@ -8,6 +8,7 @@ import {
   initializePaymentHandler,
   verifyPaymentHandler,
 } from './handlers/payment.handler.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const currentFile = fileURLToPath(import.meta.url);
 const currentDir = path.dirname(currentFile);

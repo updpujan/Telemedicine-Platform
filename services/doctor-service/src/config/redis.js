@@ -6,7 +6,7 @@ const redisClient = createClient({
 });
 
 redisClient.on('error', (err) => {
-  logger.error('Redis client error', { error: err.message });
+  logger.error('Redis Client Error', err);
 });
 
 export default redisClient;

@@ -3,6 +3,7 @@ import logger from '../../../../shared/utils/logger.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadProto } from '../../../../shared/grpc/proto-loader.js';
+import logger from '../../../../shared/utils/logger.js';
 
 import {
   registerUserHandler,
@@ -39,7 +40,7 @@ export const startGrpcServer = () => {
     grpc.ServerCredentials.createInsecure(),
     (error, port) => {
       if (error) {
-        logger.error('Failed to start Auth gRPC server', { error: error.message });
+        logger.error('Failed to start Auth gRPC server:', error);
         process.exit(1);
       }
 

@@ -10,6 +10,7 @@ import {
   getNotificationsByUserIdHandler,
   markNotificationAsReadHandler,
 } from './handlers/notification.handler.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
