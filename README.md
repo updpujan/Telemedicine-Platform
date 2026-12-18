@@ -40,7 +40,7 @@ migrations/              Sequelize migrations, seeders, database config
 
 ## Requirements and configuration
 
-Use a Node.js version compatible with the dependencies and npm workspaces, plus MySQL and the infrastructure required by the enabled services (RabbitMQ and Redis). Configuration is loaded from dotenv files; copy the relevant `.env.example` files to `.env` and supply environment-specific credentials. Do not commit populated `.env` files.
+Use a Node.js version compatible with the dependencies and npm workspaces, plus MySQL and the infrastructure required by the enabled services (RabbitMQ and Redis). Each process loads its own dotenv file: copy `gateway/.env.example` to `gateway/.env`, each service's `.env.example` to that service's `.env`, and `migrations/config/.env.example` to `migrations/config/.env` when using Sequelize CLI. The root `.env.example` is a reference of the platform-wide variables and is not loaded automatically. Supply environment-specific credentials and do not commit populated `.env` files.
 
 The checked-in examples define these variable names (the examples do not specify usable deployment values):
 
@@ -48,18 +48,19 @@ The checked-in examples define these variable names (the examples do not specify
 |---|---|
 | Database | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_DIALECT` |
 | Tokens | `JWT_SECRET`, `JWT_EXPIRES_IN`, `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRES_IN` |
-| Service ports | `GATEWAY_PORT`, `AUTH_SERVICE_PORT`, `CHAT_SERVICE_PORT`, `DOCTOR_SERVICE_PORT`, `NOTIFICATION_SERVICE_PORT`, `PAYMENT_SERVICE_PORT`, `USER_SERVICE_PORT` |
+| Service listeners | `GATEWAY_PORT`, `AUTH_SERVICE_PORT`, `CHAT_SERVICE_PORT`, `DOCTOR_SERVICE_PORT`; Notification, Payment, and User expose gRPC listeners only |
 | gRPC addresses | `GRPC_AUTH_SERVICE_URL`, `GRPC_CHAT_SERVICE_URL`, `GRPC_DOCTOR_SERVICE_URL`, `GRPC_NOTIFICATION_SERVICE_URL`, `GRPC_PAYMENT_SERVICE_URL`, `GRPC_USER_SERVICE_URL` |
-| Chat CORS | `CLIENT_URL` (chat service example) |
-| Khalti | `KHALTI_SECRET_KEY`, `KHALTI_API_BASE_URL`, `KHALTI_WEBSITE_URL`, `KHALTI_RETURN_URL` (payment service example) |
+| Messaging and email | `RABBITMQ_URL`; `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY` |
+| Optional integrations | `REDIS_URL` (Doctor Service has a localhost default), `CLIENT_URL` (Chat Service has a localhost default), `NODE_ENV` |
+| Khalti | `KHALTI_SECRET_KEY`, `KHALTI_API_BASE_URL`, `KHALTI_WEBSITE_URL`, `KHALTI_RETURN_URL` |
+| Admin seeder | `ADMIN_EMAIL`, `ADMIN_PASSWORD` (required only when seeding the admin); `ADMIN_FIRST_NAME` and `ADMIN_LAST_NAME` are optional |
 
-Root and service examples overlap, so configure each process using its own `.env.example` as the source of truth. The repository also contains `migrations/config/.env.example` for Sequelize CLI configuration. Notification and email integrations may require additional credentials read by their implementation; check the service configuration before deployment.
+The Notification Service binds its gRPC server at `GRPC_NOTIFICATION_SERVICE_URL`; it does not use a separate `PORT` or `NOTIFICATION_SERVICE_PORT`. The service-specific examples list only variables used by that process. Values such as credentials and external integration URLs are placeholders and must be replaced before use.
 
 ## Install and run
 
 ```bash
 npm install
-# Copy .env.example to .env at the root and for each service you run.
 npm run db:migrate
 npm run db:seed
 npm run dev
@@ -79,8 +80,6 @@ npm test --workspace=services/user-service
 npm test --workspace=services/doctor-service
 npm test --workspace=services/chat_service
 ```
-
-Check each workspace's `package.json` for its supported test command. Several service workspaces currently have no test script.
 
 ## Important flows
 

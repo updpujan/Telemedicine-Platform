@@ -7,8 +7,6 @@ import { consumeAppointmentReminderEvents } from './consumer/appointment-reminde
 import startAppointmentReminderCron from './cron-jobs/appointmentReminder.cron.js';
 import logger from '../../../shared/utils/logger.js';
 
-const PORT = process.env.PORT || 5000;
-
 const startServer = async () => {
   try {
     // Start RabbitMQ connection
@@ -21,7 +19,7 @@ const startServer = async () => {
     await startAppointmentReminderCron();
 
     // Start gRPC server
-    startGrpcServer(PORT);
+    startGrpcServer();
 
     logger.info('Notification service started successfully');
   } catch (error) {
