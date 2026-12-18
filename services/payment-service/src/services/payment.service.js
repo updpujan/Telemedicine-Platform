@@ -735,50 +735,66 @@ export const getPaymentHistory = async ({
   };
 };
 
+const PAYMENT_EXPIRY_BATCH_SIZE = 100;
+let expirationJobRunning = false;
+
 export const expireStalePayments = async () => {
+  if (expirationJobRunning) return 0;
+  expirationJobRunning = true;
   const now = new Date();
-
-  const expiredIds = await Payment.findAll({
-    attributes: ['id'],
-    where: {
-      status: { [Op.in]: ACTIVE_PAYMENT_STATUSES },
-      expires_at: { [Op.lte]: now },
-    },
-  });
-
   let expiredCount = 0;
-
-  for (const { id } of expiredIds) {
-    await sequelize.transaction(async (transaction) => {
-      const payment = await Payment.findByPk(id, {
-        transaction,
-        lock: transaction.LOCK.UPDATE,
+  try {
+    while (true) {
+      const expiredIds = await Payment.findAll({
+        attributes: ['id'],
+        where: {
+          status: { [Op.in]: ACTIVE_PAYMENT_STATUSES },
+          expires_at: { [Op.lte]: now },
+        },
+        order: [
+          ['expires_at', 'ASC'],
+          ['id', 'ASC'],
+        ],
+        limit: PAYMENT_EXPIRY_BATCH_SIZE,
       });
 
-      if (
-        !payment ||
-        !ACTIVE_PAYMENT_STATUSES.includes(payment.status) ||
-        payment.expires_at > now
-      ) {
-        return;
+      if (!expiredIds.length) break;
+
+      for (const { id } of expiredIds) {
+        await sequelize.transaction(async (transaction) => {
+          const payment = await Payment.findByPk(id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+          });
+
+          if (
+            !payment ||
+            !ACTIVE_PAYMENT_STATUSES.includes(payment.status) ||
+            new Date(payment.expires_at) > now
+          )
+            return;
+
+          await payment.update({ status: 'EXPIRED' }, { transaction });
+          await setAppointmentCancelled(
+            payment.appointment_id,
+            'Payment hold expired',
+            transaction,
+          );
+          expiredCount++;
+          logger.info('Stale payment expired', {
+            paymentId: payment.id,
+            appointmentId: payment.appointment_id,
+          });
+        });
       }
 
-      await payment.update({ status: 'EXPIRED' }, { transaction });
+      if (expiredIds.length < PAYMENT_EXPIRY_BATCH_SIZE) break;
+    }
 
-      await setAppointmentCancelled(payment.appointment_id, 'Payment hold expired', transaction);
-
-      expiredCount++;
-
-      logger.info('Stale payment expired', {
-        paymentId: payment.id,
-        appointmentId: payment.appointment_id,
-      });
-    });
-  }
-
-  if (expiredCount > 0) {
-    logger.info('Stale payment expiration process completed', {
-      expiredCount,
-    });
+    if (expiredCount > 0)
+      logger.info('Stale payment expiration process completed', { expiredCount });
+    return expiredCount;
+  } finally {
+    expirationJobRunning = false;
   }
 };
