@@ -57,6 +57,8 @@ The checked-in examples define these variable names (the examples do not specify
 
 The Notification Service binds its gRPC server at `GRPC_NOTIFICATION_SERVICE_URL`; it does not use a separate `PORT` or `NOTIFICATION_SERVICE_PORT`. The service-specific examples list only variables used by that process. Values such as credentials and external integration URLs are placeholders and must be replaced before use.
 
+RabbitMQ consumers use `RABBITMQ_MAX_RETRIES` (default `5`) and `RABBITMQ_RETRY_DELAY_MS` (default `5000`). Failed notification events are confirmed into durable retry queues before the original delivery is acknowledged. Invalid or exhausted messages are routed to durable `notification.welcome-email.dead` and `notification.appointment-reminder.dead` queues via `telemedicine.events.dead`. Inspect them with RabbitMQ management tooling; replay only after correcting the cause, by republishing the original body to `telemedicine.events` with routing key `user.registered` or `appointment.reminder`.
+
 ## Install and run
 
 ```bash
