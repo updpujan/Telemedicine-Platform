@@ -19,6 +19,17 @@ import {
 
 import { invalidateAvailibilityCache } from '../utils/availiability-cache.js';
 
+const safelyInvalidateAvailabilityCache = async (packageId) => {
+  try {
+    await invalidateAvailibilityCache(packageId);
+  } catch (error) {
+    logger.warn('Availability cache invalidation failed', {
+      packageId,
+      error: error.message,
+    });
+  }
+};
+
 export const createDoctorAvailability = async (availabilityData, userId) => {
   const doctorProfileId = await doctorProfileExists(userId);
 
@@ -64,7 +75,7 @@ export const createDoctorAvailability = async (availabilityData, userId) => {
     throw new AppError(9, 'Failed to create doctor availability');
   }
 
-  await invalidateAvailibilityCache(doctorPackageId);
+  await safelyInvalidateAvailabilityCache(doctorPackageId);
 
   logger.info('Doctor availability created successfully', {
     userId,
@@ -101,7 +112,7 @@ export const deleteAvailability = async (availabilityId, userId) => {
     throw new AppError(9, 'Failed to delete doctor availability');
   }
 
-  await invalidateAvailibilityCache(availability.doctor_package_id);
+  await safelyInvalidateAvailabilityCache(availability.doctor_package_id);
 
   logger.info('Doctor availability deleted successfully', {
     userId,
@@ -157,13 +168,13 @@ export const updateAvailability = async (availabilityId, availabilityData, userI
     throw new AppError(9, 'Failed to update doctor availability');
   }
 
-  await invalidateAvailibilityCache(availability.doctor_package_id);
+  await safelyInvalidateAvailabilityCache(availability.doctor_package_id);
 
   if (
     availabilityData.doctor_package_id &&
     Number(availabilityData.doctor_package_id) !== Number(availability.doctor_package_id)
   ) {
-    await invalidateAvailibilityCache(availabilityData.doctor_package_id);
+    await safelyInvalidateAvailabilityCache(availabilityData.doctor_package_id);
   }
 
   logger.info('Doctor availability updated successfully', {
@@ -188,16 +199,18 @@ export const getPackageAvailability = async ({
 
   const cacheKey = `availability:package:${packageId}:offset:${offset}:limit:${limit}`;
 
-  const cachedAvailability = await redisClient.get(cacheKey);
-
-  if (cachedAvailability) {
-    logger.info('Availability cache hit', {
+  try {
+    const cachedAvailability = await redisClient.get(cacheKey);
+    if (cachedAvailability) {
+      const availability = JSON.parse(cachedAvailability);
+      logger.info('Availability cache hit', { packageId, offset, limit });
+      return availability;
+    }
+  } catch (error) {
+    logger.warn('Availability cache read failed; querying MySQL', {
       packageId,
-      offset,
-      limit,
+      error: error.message,
     });
-
-    return JSON.parse(cachedAvailability);
   }
 
   logger.info('Availability cache miss', {
@@ -239,7 +252,11 @@ export const getPackageAvailability = async ({
     doctorProfileId: doctorPackage.doctor_profile_id,
   };
 
-  await redisClient.setEx(cacheKey, 3600, JSON.stringify(response));
+  try {
+    await redisClient.setEx(cacheKey, 3600, JSON.stringify(response));
+  } catch (error) {
+    logger.warn('Availability cache write failed', { packageId, error: error.message });
+  }
 
   logger.info('Package availability retrieved and cached successfully', {
     packageId,

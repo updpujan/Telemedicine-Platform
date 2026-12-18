@@ -93,6 +93,43 @@ describe('createDoctorAvailability', () => {
 });
 
 describe('getPackageAvailability', () => {
+  it('returns a valid Redis cache entry without querying MySQL', async () => {
+    const cached = { days: [], pagination: { total: 0 } };
+    redisClient.get.mock.mockImplementation(async () => JSON.stringify(cached));
+    const result = await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 3 });
+    assert.deepEqual(result, cached);
+    assert.equal(doctorPackageRepository.getDoctorPackageById.mock.callCount(), 0);
+  });
+
+  it('falls back to MySQL when Redis read fails', async () => {
+    redisClient.get.mock.mockImplementation(async () => {
+      throw new Error('Redis unavailable');
+    });
+    await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 });
+    assert.equal(doctorPackageRepository.getDoctorPackageById.mock.callCount(), 1);
+    assert.equal(doctorAvailabilityRepository.getAvailabilityDates.mock.callCount(), 1);
+  });
+
+  it('returns MySQL availability when writing the cache fails', async () => {
+    redisClient.setEx.mock.mockImplementation(async () => {
+      throw new Error('Redis write failed');
+    });
+    const result = await getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 });
+    assert.ok(result.days);
+    assert.equal(doctorAvailabilityRepository.getAvailabilityDates.mock.callCount(), 1);
+  });
+
+  it('preserves MySQL errors when the source-of-truth query fails', async () => {
+    const databaseError = new Error('database unavailable');
+    doctorAvailabilityRepository.getAvailabilityDates.mock.mockImplementation(async () => {
+      throw databaseError;
+    });
+    await assert.rejects(
+      getPackageAvailability({ doctor_package_id: 12, offset: 0, limit: 1 }),
+      (error) => error === databaseError,
+    );
+  });
+
   it('returns calendar days in order, including empty days between availability dates', async () => {
     const today = getNepalToday();
     const thirdDay = addDays(today, 2);
