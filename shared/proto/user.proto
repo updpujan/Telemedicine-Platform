@@ -248,6 +248,7 @@ message ReviewAccountDeletionRequest {
 message ReviewAccountDeletionResponse {
     string status = 1;
     string message = 2;
+    string account_status=3;
 }
 
 message Pagination {

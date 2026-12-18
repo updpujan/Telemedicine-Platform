@@ -372,6 +372,7 @@ export const reviewAccountDeletion = async ({
   admin_id: adminId,
   decision,
   rejection_reason: rejectionReason,
+  account_status: accountStatus,
 }) => {
   try {
     if (!['APPROVED', 'REJECTED'].includes(decision)) {
@@ -396,6 +397,13 @@ export const reviewAccountDeletion = async ({
       reviewed_by: adminId,
       reviewed_at: new Date(),
     });
+
+    if (decision === 'APPROVED') {
+      await User.update(
+        { account_status: accountStatus || 'INACTIVE' },
+        { where: { id: deletionRequest.user_id } },
+      );
+    }
 
     try {
       await sendNotification({
