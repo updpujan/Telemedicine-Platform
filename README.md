@@ -1,139 +1,90 @@
 # Telemedicine Platform
 
-A backend for online doctor consultations. Patients find a doctor, book a slot, pay with Khalti and chat with the doctor in real time.
+Telemedicine Platform is a Node.js microservices backend for patient and doctor accounts, appointment booking, payments, notifications, and real-time chat. The Gateway exposes the versioned REST API; internal service communication uses gRPC.
 
 ## Architecture
 
 ```text
-Client ──HTTP──► Gateway (Express, :3000)
-                    │  JWT auth · role checks · Zod validation · Swagger
-                    ▼ gRPC
-   ┌──────────┬──────────┬──────────┬──────────┬──────────────┬──────────┐
-   │  auth    │  user    │  doctor  │ payment  │ notification │  chat    │
-   │  :50051  │  :50057  │  :50054  │  :50056  │  :50055      │  :50058  │
-   └──────────┴──────────┴──────────┴──────────┴──────────────┴──────────┘
-        │                     │          │            ▲              │
-        │ RabbitMQ event      Redis      Khalti       │              Socket.IO :3009
-        └─────────────────────────────────────────────┘
-                     All services ──► MySQL (shared)
+Web or mobile client ── REST ──> Gateway ── gRPC ──> Auth, User, Doctor,
+                                   │                  Payment, Notification,
+                                   │                  and Chat services
+                                   └── Swagger UI      │
+                                                       ├── MySQL via Sequelize
+                                                       ├── RabbitMQ events
+                                                       ├── Redis availability cache
+                                                       └── Socket.IO chat
 ```
 
-- **Gateway** is the only public entry point. It forwards every request to a service over gRPC.
-- **Services** talk to each other over gRPC. The contracts live in `shared/proto/`.
-- **auth-service** publishes a `user.registered` event to RabbitMQ. notification-service consumes it and sends a welcome email.
+The Gateway applies authentication, role checks, and Zod validation before forwarding work to service handlers. Shared protobuf contracts are in `shared/proto/`. RabbitMQ carries registration and appointment reminder events. The notification service stores notifications, sends welcome email, and delivers appointment reminders. Chat supports real-time messaging through Socket.IO.
 
 ## Services
 
-| Service | What it does |
+| Workspace | Responsibility |
 |---|---|
-| `gateway` | REST API, authentication, validation, API docs |
-| `auth-service` | Register, login, JWT and refresh tokens |
-| `user-service` | Patient profiles, admin user management, appointment booking |
-| `doctor-service` | Doctor KYC, packages, availability (cached in Redis), reviews, specializations |
-| `payment-service` | Khalti payments; confirms the appointment when payment succeeds |
-| `notification-service` | Stores notifications, sends welcome emails |
-| `chat_service` | Doctor–patient chat and live notifications over Socket.IO |
+| `gateway` | REST API, JWT middleware, validation, Swagger UI |
+| `services/auth-service` | Registration, login, tokens, authentication RPCs |
+| `services/user-service` | User profiles, appointments, account deletion |
+| `services/doctor-service` | Doctor applications, profiles, packages, availability, reviews, specializations |
+| `services/payment-service` | Khalti payment processing and payment history |
+| `services/notification-service` | Persistent notifications, email, appointment reminders |
+| `services/chat_service` | Chat rooms, messages, Socket.IO transport |
 
-## Folder structure
-
-```text
-gateway/        HTTP API: routes → middlewares → controllers → services → gRPC clients
-services/       One folder per microservice
-shared/         Proto files, DB connection, error helpers (used by every service)
-migrations/     Database migrations and seeders (Sequelize CLI)
-```
-
-Every service uses the same layout:
+## Repository layout
 
 ```text
-src/
-  server.js        starts the service
-  grpc/server.js   maps RPC names to handlers
-  grpc/handlers/   reads the request, calls the service layer
-  grpc/clients/    calls other services
-  services/        business logic
-  repositories/    database queries
-  models/          Sequelize models
-  tests/           unit tests
+gateway/                 REST routes, controllers, schemas, Swagger, tests
+services/<service>/      Independent service app, gRPC handlers and tests
+shared/                  Protobuf contracts, database helpers, logger, utilities
+migrations/              Sequelize migrations, seeders, database config
 ```
 
-## Requirements
+## Requirements and configuration
 
-- Node.js 24+
-- MySQL 8
-- Redis
-- RabbitMQ
+Use a Node.js version compatible with the dependencies and npm workspaces, plus MySQL and the infrastructure required by the enabled services (RabbitMQ and Redis). Configuration is loaded from dotenv files; copy the relevant `.env.example` files to `.env` and supply environment-specific credentials. Do not commit populated `.env` files.
 
-Run Redis and RabbitMQ in Docker:
+The checked-in examples define these variable names (the examples do not specify usable deployment values):
+
+| Purpose | Variables shown in examples |
+|---|---|
+| Database | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_DIALECT` |
+| Tokens | `JWT_SECRET`, `JWT_EXPIRES_IN`, `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRES_IN` |
+| Service ports | `GATEWAY_PORT`, `AUTH_SERVICE_PORT`, `CHAT_SERVICE_PORT`, `DOCTOR_SERVICE_PORT`, `NOTIFICATION_SERVICE_PORT`, `PAYMENT_SERVICE_PORT`, `USER_SERVICE_PORT` |
+| gRPC addresses | `GRPC_AUTH_SERVICE_URL`, `GRPC_CHAT_SERVICE_URL`, `GRPC_DOCTOR_SERVICE_URL`, `GRPC_NOTIFICATION_SERVICE_URL`, `GRPC_PAYMENT_SERVICE_URL`, `GRPC_USER_SERVICE_URL` |
+| Chat CORS | `CLIENT_URL` (chat service example) |
+| Khalti | `KHALTI_SECRET_KEY`, `KHALTI_API_BASE_URL`, `KHALTI_WEBSITE_URL`, `KHALTI_RETURN_URL` (payment service example) |
+
+Root and service examples overlap, so configure each process using its own `.env.example` as the source of truth. The repository also contains `migrations/config/.env.example` for Sequelize CLI configuration. Notification and email integrations may require additional credentials read by their implementation; check the service configuration before deployment.
+
+## Install and run
 
 ```bash
-docker run -d --name redis -p 6379:6379 redis:7
-docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
-```
-
-## Getting started
-
-```bash
-# 1. Install all workspaces
 npm install
-
-# 2. Create env files from the examples
-#    root, gateway/ and each services/*/ folder have a .env.example
-
-# 3. Create tables and seed data (specializations + admin user)
+# Copy .env.example to .env at the root and for each service you run.
 npm run db:migrate
 npm run db:seed
-
-# 4. Start everything
 npm run dev
 ```
 
-Start one service: `npm run dev:gateway`, `dev:auth`, `dev:user`, `dev:doctor`, `dev:payment`, `dev:notification` or `dev:chat`.
+Run one workspace with `npm run dev:gateway`, `npm run dev:auth`, `npm run dev:user`, `npm run dev:doctor`, `npm run dev:chat`, `npm run dev:payment`, or `npm run dev:notification`. Production entry points are available as matching `npm run start:<service>` scripts.
 
-## Environment variables
+The Gateway mounts REST endpoints under `/api/v1`; Swagger UI is served at `/api-docs` on the configured Gateway port. Database migration and seed commands are `npm run db:migrate`, `npm run db:seed`; undo commands are listed in the root `package.json`.
 
-| Group | Keys |
-|---|---|
-| Database | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_DIALECT` |
-| JWT | `JWT_SECRET`, `JWT_EXPIRES_IN`, `REFRESH_TOKEN_SECRET`, `REFRESH_TOKEN_EXPIRES_IN` |
-| HTTP ports | `GATEWAY_PORT`, `*_SERVICE_PORT` |
-| gRPC addresses | `GRPC_*_SERVICE_URL` |
-| Redis | `REDIS_URL` (default `redis://localhost:6379`) |
-| RabbitMQ | `RABBITMQ_URL` |
-| Khalti | `KHALTI_SECRET_KEY`, `KHALTI_API_BASE_URL`, `KHALTI_RETURN_URL`, `KHALTI_WEBSITE_URL` |
-| Email (EmailJS) | `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY` |
+## Tests and lint
 
-## API docs
+```bash
+npm run lint
+npm test --workspace=gateway
+npm test --workspace=services/auth-service
+npm test --workspace=services/user-service
+npm test --workspace=services/doctor-service
+npm test --workspace=services/chat_service
+```
 
-Swagger UI is at **http://localhost:3000/api-docs** while the gateway is running. All routes start with `/api/v1`.
+Check each workspace's `package.json` for its supported test command. Several service workspaces currently have no test script.
 
-## Booking flow
+## Important flows
 
-1. A patient calls `POST /api/v1/user/appointments`.
-2. user-service checks the slot with doctor-service and holds it.
-3. payment-service starts a Khalti payment and returns a payment link.
-4. After payment, Khalti calls back `/api/v1/payments/khalti/callback`.
-5. The appointment becomes `CONFIRMED`, a chat room is created and the patient gets a live notification.
-
-Unpaid holds expire automatically.
-
-## Scripts
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start all services with nodemon |
-| `npm run db:migrate` / `db:migrate:undo` | Run / roll back migrations |
-| `npm run db:seed` | Seed specializations and the admin user |
-| `npm run lint` / `lint:fix` | Check / fix lint errors |
-| `npm run format` | Format code with Prettier |
-| `npm test --workspace=<path>` | Run one workspace's tests, e.g. `--workspace=gateway` |
-
-A pre-commit hook runs ESLint and Prettier on staged files.
-
-## Contributing
-
-1. Branch off `main`.
-2. Keep each service's layers in order: handler → service → repository.
-3. Change a `.proto` file in `shared/proto/` and update both the server and its clients.
-4. Add a migration for every schema change. Never edit an old one.
-5. Open a pull request.
+- Patients create appointments through the user API; payment confirmation is handled by the payment service.
+- Doctor availability is managed by doctor-service and cached using Redis.
+- Account registration and upcoming appointment reminders use RabbitMQ events consumed by notification-service.
+- Chat rooms and message history are managed by chat-service, with Socket.IO for live delivery.

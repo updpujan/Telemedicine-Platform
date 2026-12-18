@@ -1,4 +1,5 @@
 import { consumeAppointmentReminderEvents } from '../consumer/appointment-reminder.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const appointmentReminders = new Map();
 
@@ -72,10 +73,9 @@ export const publishPendingAppointmentReminders = async () => {
         appointmentData.reminders.tenMinute = true;
       }
     } catch (error) {
-      console.error(
-        `Failed to publish reminder for appointment ${reminder.appointment_id}:`,
-        error,
-      );
+      logger.error(`Failed to publish reminder for appointment ${reminder.appointment_id}`, {
+        error: error.message,
+      });
     }
   }
 };

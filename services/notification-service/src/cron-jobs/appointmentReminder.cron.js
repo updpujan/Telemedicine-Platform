@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import logger from '../../../../shared/utils/logger.js';
 import { getUpcomingAppointments } from '../grpc/clients/appointment.client.js';
 import {
   syncAppointments,
@@ -28,7 +29,7 @@ const startAppointmentReminderCron = async () => {
       // Publish only reminders that haven't been published.
       await publishPendingAppointmentReminders();
     } catch (error) {
-      console.error('Appointment reminder cron failed:', error);
+      logger.error('Appointment reminder cron failed', { error: error.message });
     } finally {
       isRunning = false;
     }
