@@ -1,5 +1,6 @@
 import { getRabbitMQChannel } from '../config/rabbitmq.js';
 import { sendNotification } from '../grpc/clients/notification.socket.client.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const EXCHANGE_NAME = 'telemedicine.events';
 const QUEUE_NAME = 'notification.appointment-reminder';
@@ -33,7 +34,7 @@ export const consumeAppointmentReminderEvents = async () => {
           return;
         }
 
-        const { appointment_id, patient_user_id, doctor_user_id, appointment_datetime } =
+        const { __appointment_id, patient_user_id, doctor_user_id, appointment_datetime } =
           event.data;
 
         // Extract the appointment start time.
@@ -54,7 +55,7 @@ export const consumeAppointmentReminderEvents = async () => {
 
         channel.ack(message);
       } catch (error) {
-        console.error('Failed to process appointment reminder:', error);
+        logger.error('Failed to process appointment reminder:', error);
 
         channel.nack(message, false, true);
       }
@@ -62,5 +63,5 @@ export const consumeAppointmentReminderEvents = async () => {
     { noAck: false },
   );
 
-  console.log(`Consuming messages from ${QUEUE_NAME}`);
+  logger.info(`Consuming messages from ${QUEUE_NAME}`);
 };

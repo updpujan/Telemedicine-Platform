@@ -57,7 +57,6 @@ export const getNotificationById = async (notificationId, userId) => {
 
 export const getNotificationsByUserId = async (data) => {
   const { count, rows } = await NotificationRepository.findByUserId(data);
-
   logger.info('User notifications retrieved successfully', {
     userId: data.user_id,
     resultCount: rows.length,

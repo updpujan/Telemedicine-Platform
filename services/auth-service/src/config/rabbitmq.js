@@ -1,4 +1,5 @@
 import amqp from 'amqplib';
+import logger from '../../../../shared/utils/logger.js';
 
 let connection;
 let channel;
@@ -10,20 +11,20 @@ export const connectRabbitMQ = async () => {
     channel = await connection.createConfirmChannel();
 
     connection.on('error', (error) => {
-      console.log('RabbitMQ connection error:', error);
+      logger.error('RabbitMQ connection error:', error);
     });
 
     connection.on('close', () => {
-      console.log('RabbitMQ connection closed');
+      logger.info('RabbitMQ connection closed');
       connection = null;
       channel = null;
     });
 
-    console.log('RabbitMQ connected successfully');
+    logger.info('RabbitMQ connected successfully');
 
     return channel;
   } catch (error) {
-    console.error('RabbitMQ connection failed:', error);
+    logger.error('RabbitMQ connection failed:', error);
     throw error;
   }
 };
@@ -44,9 +45,9 @@ export const closeRabbitMQ = async () => {
     channel = null;
     connection = null;
 
-    console.log('RabbitMQ connection closed successfully');
+    logger.info('RabbitMQ connection closed successfully');
   } catch (error) {
-    console.log('Error closing RabbitMQ connection:', error);
+    logger.error('Error closing RabbitMQ connection:', error);
     throw error;
   }
 };

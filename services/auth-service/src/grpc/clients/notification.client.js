@@ -13,10 +13,10 @@ const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
   longs: String,
   enums: String,
   defaults: true,
-  oneofs: true,
+  oneofs: true, //options for oneof fields
 });
 
-const notificationProto = grpc.loadPackageDefinition(packageDefinition);
+const notificationProto = grpc.loadPackageDefinition(packageDefinition); //package definition into objects that gRPC can use.
 
 const notificationClient = new notificationProto.Notification.NotificationService(
   process.env.GRPC_NOTIFICATION_SERVICE_URL || 'localhost:50055',

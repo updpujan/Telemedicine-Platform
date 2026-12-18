@@ -9,6 +9,7 @@ import {
   getNotificationsByUserIdHandler,
   markNotificationAsReadHandler,
 } from './handlers/notification.handler.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,12 +33,12 @@ export const startGrpcServer = () => {
   grpcServer.bindAsync(
     `${NOTIFICATION_GRPC_URL}`,
     grpc.ServerCredentials.createInsecure(),
-    (error, port) => {
+    (error, __port) => {
       if (error) {
-        console.error('Failed to start Notification gRPC server:', error);
+        logger.error('Failed to start Notification gRPC server:', error);
         process.exit(1);
       }
-      console.log(`Notification gRPC server started on ${NOTIFICATION_GRPC_URL}`);
+      logger.info(`Notification gRPC server started on ${NOTIFICATION_GRPC_URL}`);
     },
   );
 };

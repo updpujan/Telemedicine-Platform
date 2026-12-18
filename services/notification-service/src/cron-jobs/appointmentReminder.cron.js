@@ -4,6 +4,7 @@ import {
   syncAppointments,
   publishPendingAppointmentReminders,
 } from '../services/manageUpcommingAppointments.js';
+import logger from '../../../../shared/utils/logger.js';
 
 let isRunning = false;
 const startAppointmentReminderCron = async () => {
@@ -28,7 +29,7 @@ const startAppointmentReminderCron = async () => {
       // Publish only reminders that haven't been published.
       await publishPendingAppointmentReminders();
     } catch (error) {
-      console.error('Appointment reminder cron failed:', error);
+      logger.error('Appointment reminder cron failed:', error);
     } finally {
       isRunning = false;
     }

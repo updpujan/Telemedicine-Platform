@@ -1,6 +1,6 @@
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
-
+import morgan from 'morgan';
 import doctorRoute from './routes/doctor.Routes.js';
 import AuthRoutes from './routes/auth.route.js';
 import AdminRoutes from './routes/admin.route.js';
@@ -13,7 +13,6 @@ import PaymentROutes from './routes/payment.routes.js';
 import notificationRoutes from './routes/notification.route.js';
 import chatRoutes from './routes/chat.routes.js';
 
-import morgan from 'morgan';
 import logger from './utils/logger.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import swaggerSpecs from './config/swagger.js';

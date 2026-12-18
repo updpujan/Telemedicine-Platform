@@ -7,6 +7,7 @@ import {
   initializePaymentHandler,
   verifyPaymentHandler,
 } from './handlers/payment.handler.js';
+import logger from '../../../../shared/utils/logger.js';
 
 const currentFile = fileURLToPath(import.meta.url);
 const currentDir = path.dirname(currentFile);
@@ -28,9 +29,9 @@ export const startPaymentGrpcServer = () => {
 
   grpcServer.bindAsync(address, grpc.ServerCredentials.createInsecure(), (error, port) => {
     if (error) {
-      console.error('Failed to start Payment gRPC server:', error);
+      logger.error('Failed to start Payment gRPC server:', error);
       process.exit(1);
     }
-    console.log(`Payment gRPC server running on port ${port}`);
+    logger.info(`Payment gRPC server running on port ${port}`);
   });
 };
