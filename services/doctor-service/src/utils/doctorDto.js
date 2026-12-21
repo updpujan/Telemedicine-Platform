@@ -100,7 +100,7 @@ export const toReviewDTO = (record) => {
     appointment_id: data.appointment_id,
     rating: data.rating,
     review: data.review,
-    created_at: toIsoString(data.created_at),
-    updated_at: toIsoString(data.updated_at),
+    created_at: toIsoString(data.created_at ?? data.createdAt),
+    updated_at: toIsoString(data.updated_at ?? data.updatedAt),
   };
 };

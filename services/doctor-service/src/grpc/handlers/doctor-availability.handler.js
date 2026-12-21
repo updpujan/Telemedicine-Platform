@@ -56,7 +56,7 @@ export const getUpcomingAppointmentsHandler = async (call, callback) => {
   try {
     const result = await getUpcomingAppointments(call.request);
     return callback(null, {
-      data: result,
+      appointments: result,
     });
   } catch (error) {
     return grpcErrorHandler(error, callback);

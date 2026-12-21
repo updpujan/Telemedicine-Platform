@@ -1,7 +1,30 @@
 import { QueryTypes } from 'sequelize';
 import sequelize from '../../../../shared/config/database.js';
 
+const toKathmanduDateTime = (value) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kathmandu',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  })
+    .formatToParts(new Date(value))
+    .reduce((result, part) => {
+      if (part.type !== 'literal') result[part.type] = part.value;
+      return result;
+    }, {});
+
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+};
+
 const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
+  const fromKathmandu = toKathmanduDateTime(from_datetime);
+  const toKathmandu = toKathmanduDateTime(to_datetime);
+
   // Find confirmed appointments in the requested time range.
   const appointments = await sequelize.query(
     `
@@ -20,8 +43,8 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
       `,
     {
       replacements: {
-        from_datetime,
-        to_datetime,
+        from_datetime: fromKathmandu,
+        to_datetime: toKathmandu,
       },
       type: QueryTypes.SELECT,
     },
@@ -39,7 +62,7 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
         SELECT appointment_id
         FROM chat_rooms
         WHERE appointment_id IN (:appointmentIds)
-          AND status = 'SCHEDULE'
+          AND status = 'SCHEDULED'
       `,
     {
       replacements: { appointmentIds },
@@ -107,7 +130,8 @@ const getUpcomingAppointments = async ({ from_datetime, to_datetime }) => {
     }),
   );
 
-  return result.filter(Boolean);
+  const appointmentsWithUsers = result.filter(Boolean);
+  return appointmentsWithUsers;
 };
 
 export default getUpcomingAppointments;
