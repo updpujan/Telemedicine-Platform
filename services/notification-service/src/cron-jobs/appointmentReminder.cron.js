@@ -18,7 +18,7 @@ const startAppointmentReminderCron = async () => {
 
       const request = {
         from_datetime: now.toISOString(),
-        to_datetime: new Date(now.getTime() + 10 * 60 * 1000).toISOString(),
+        to_datetime: new Date(now.getTime() + 10 * 60 * 1000).toISOString(), //10min
       };
 
       const response = await getUpcomingAppointments(request);
